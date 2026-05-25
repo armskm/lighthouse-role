@@ -1,0 +1,72 @@
+---
+- name: Install Nginx and Git
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - git
+    state: present
+    update_cache: yes
+  tags:
+    - Lighthouse
+    - distr
+
+- name: Start and enable Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: yes
+  tags:
+    - Lighthouse
+    - distr
+
+- name: Clone Lighthouse repository
+  ansible.builtin.git:
+    repo: 'https://github.com/VKCOM/lighthouse.git'
+    dest: {{ lighthouse_install_dir }}
+    version: {{ lighthouse_version }}
+    depth: 1
+    update: no
+  tags:
+    - Lighthouse
+    - distr
+
+- name: Set ownership for Lighthouse directory
+  ansible.builtin.file:
+    path: {{ lighthouse_install_dir }}
+    owner: {{ nginx_user }}
+    group: {{ nginx_user }}
+    recurse: yes
+  tags:
+    - Lighthouse
+    - distr
+
+- name: Deploy Nginx configuration for Lighthouse
+  ansible.builtin.template:
+    src: lighthouse.conf.j2
+    dest: /etc/nginx/sites-available/lighthouse
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Nginx service
+  tags:
+    - Lighthouse
+    - config nginx
+
+- name: Enable Lighthouse site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/lighthouse
+    dest: /etc/nginx/sites-enabled/lighthouse
+    state: link
+  notify: Restart Nginx service
+  tags:
+    - Lighthouse
+    - distr
+
+- name: Remove default Nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Restart Nginx service
+  tags:
+    - Lighthouse
+    - distr
